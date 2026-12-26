@@ -1,0 +1,56 @@
+---
+const { github, cv } = Astro.props;
+---
+<header class="top">
+  <div class="wrap">
+    <a class="home" href="#top" aria-label="Sharjeel Baig, back to top"><img src="/favicon.svg" alt="" width="36" height="36" /></a>
+    <nav aria-label="Main">
+      <a class="stop" href="#work">Work</a>
+      <a class="stop" href="#experience">Experience</a>
+      <a class="stop wide" href="#skills">Skills</a>
+      <a class="stop" href="#contact">Contact</a>
+      <a class="wide" href={github}>GitHub</a>
+      <a class="cv" href={cv}>CV</a>
+    </nav>
+    <span class="signal" aria-hidden="true"></span>
+  </div>
+</header>
+
+<script>
+  // The signal travels along the line as you scroll, reaching each node when its section arrives.
+  const bar = document.querySelector('.top');
+  const wrap = bar.querySelector('.wrap');
+  const links = [...bar.querySelectorAll('.stop')];
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const middle = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2 - wrap.getBoundingClientRect().left; };
+  let stops = [];
+  let queued = false;
+
+  function draw() {
+    queued = false;
+    let i = stops.findLastIndex((s) => scrollY >= s.y - 2);
+    if (i < 0) i = 0;
+    const from = stops[i], to = stops[i + 1];
+    const part = to && !still.matches ? Math.min(1, Math.max(0, (scrollY - from.y) / (to.y - from.y))) : 0;
+    wrap.style.setProperty('--x', `${from.x + (to ? (to.x - from.x) * part : 0)}px`);
+    stops.forEach((s, n) => {
+      s.link?.classList.toggle('passed', n <= i);
+      if (n === i) s.link?.setAttribute('aria-current', 'true'); else s.link?.removeAttribute('aria-current');
+    });
+  }
+  function measure() {
+    const end = document.documentElement.scrollHeight - innerHeight;
+    const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    links.forEach((l) => l.removeAttribute('aria-current'));
+    stops = [{ y: 0, x: middle(bar.querySelector('.home')) }];
+    for (const link of links.filter((l) => l.offsetParent)) {
+      const top = document.querySelector(link.hash).getBoundingClientRect().top + scrollY - offset;
+      stops.push({ link, x: middle(link), y: Math.min(top, end) });
+    }
+    draw();
+  }
+  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(draw); } }, { passive: true });
+  new ResizeObserver(measure).observe(document.body);
+  addEventListener('resize', measure);
+  document.fonts.ready.then(measure);
+</script>

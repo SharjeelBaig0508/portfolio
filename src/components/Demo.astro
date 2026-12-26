@@ -1,0 +1,137 @@
+---
+---
+<div class="demo" id="demo">
+  <form class="rows" aria-label="Hierarchy rows">
+    <table>
+      <thead><tr><th>Line item</th><th>Rolls up to</th><th class="num">Own value</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="actions">
+      <button type="button" data-cycle>Break it with a loop</button>
+      <button type="button" data-reset>Reset</button>
+    </div>
+  </form>
+  <div class="result">
+    <p class="status" role="status">Loading the statement…</p>
+    <div class="statement"></div>
+    <details><summary>Response JSON</summary><pre tabindex="0"></pre></details>
+  </div>
+  <noscript><p>The demo needs JavaScript. The rest of the page works without it.</p></noscript>
+</div>
+
+<script>
+  type Row = { label: string; parent: string | null; value: number };
+  type Node = { label: string; value: number; total: number; children: Node[] };
+  const seed: Row[] = [
+    { label: 'Net income', parent: null, value: 0 },
+    { label: 'Revenue', parent: 'Net income', value: 0 },
+    { label: 'Subscriptions', parent: 'Revenue', value: 84000 },
+    { label: 'Services', parent: 'Revenue', value: 31500 },
+    { label: 'Costs', parent: 'Net income', value: 0 },
+    { label: 'Payroll', parent: 'Costs', value: -52000 },
+    { label: 'Hosting', parent: 'Costs', value: -8200 },
+  ];
+  const root = document.querySelector<HTMLElement>('#demo')!;
+  const find = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+  const body = find<HTMLElement>('tbody');
+  const status = find<HTMLElement>('.status');
+  const statement = find<HTMLElement>('.statement');
+  const pre = find<HTMLElement>('pre');
+  const format = new Intl.NumberFormat('en-US');
+  let rows: Row[] = structuredClone(seed);
+  let latest = 0;
+  let timer: number | undefined;
+
+  function drawRows() {
+    body.replaceChildren(...rows.map((row) => {
+      const tr = document.createElement('tr');
+      const name = document.createElement('th');
+      name.scope = 'row';
+      name.textContent = row.label;
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', `${row.label} rolls up to`);
+      select.append(new Option('Top level', ''));
+      for (const other of rows) if (other !== row) select.append(new Option(other.label, other.label));
+      select.value = row.parent ?? '';
+      select.onchange = () => { row.parent = select.value || null; send(); };
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.step = 'any';
+      input.value = String(row.value);
+      input.setAttribute('aria-label', `${row.label} own value`);
+      input.oninput = () => {
+        row.value = input.valueAsNumber || 0;
+        clearTimeout(timer);
+        timer = window.setTimeout(send, 200);
+      };
+      const cells = [select, input].map((control) => {
+        const td = document.createElement('td');
+        td.append(control);
+        return td;
+      });
+      tr.append(name, ...cells);
+      return tr;
+    }));
+  }
+
+  function drawTree(nodes: Node[]) {
+    const ul = document.createElement('ul');
+    for (const node of nodes) {
+      const li = document.createElement('li');
+      const line = document.createElement('div');
+      const name = document.createElement('span');
+      const total = document.createElement('span');
+      name.textContent = node.label;
+      total.textContent = format.format(node.total);
+      line.append(name, total);
+      li.append(line);
+      if (node.children.length) li.append(drawTree(node.children));
+      ul.append(li);
+    }
+    return ul;
+  }
+
+  async function send() {
+    clearTimeout(timer);
+    const id = ++latest;
+    const started = performance.now();
+    try {
+      const response = await fetch('/api/rollup', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ rows }),
+      });
+      const data = await response.json();
+      if (id !== latest) return;
+      const ms = Math.max(1, Math.round(performance.now() - started));
+      root.classList.toggle('failed', !response.ok);
+      pre.textContent = JSON.stringify(data, null, 2);
+      if (response.ok) {
+        status.textContent = `POST /api/rollup → ${response.status} in ${ms} ms`;
+        statement.replaceChildren(drawTree(data.tree));
+      } else {
+        status.textContent = `POST /api/rollup → ${response.status} ${data.error.code}`;
+        const p = document.createElement('p');
+        p.textContent = data.error.message;
+        statement.replaceChildren(p);
+      }
+    } catch {
+      if (id !== latest) return;
+      root.classList.add('failed');
+      status.textContent = 'The API did not respond. Change a value to try again.';
+      statement.replaceChildren();
+      pre.textContent = '';
+    }
+  }
+
+  find<HTMLFormElement>('form').onsubmit = (event) => { event.preventDefault(); send(); };
+  find<HTMLButtonElement>('[data-reset]').onclick = () => { rows = structuredClone(seed); drawRows(); send(); };
+  find<HTMLButtonElement>('[data-cycle]').onclick = () => {
+    rows = structuredClone(seed);
+    rows[1].parent = 'Services';
+    drawRows();
+    send();
+  };
+  drawRows();
+  send();
+</script>

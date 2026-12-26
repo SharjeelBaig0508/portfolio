@@ -1,0 +1,211 @@
+<div class="tree">
+  <canvas aria-hidden="true"></canvas>
+  <button type="button" class="motion" hidden>Pause animation</button>
+</div>
+
+<script>
+  // A rotating cone tree. Values start at the leaves and roll up to the root.
+  type Point = { level: number; angle: number; parent: number; heat: number; x: number; y: number; z: number; s: number };
+  type Pulse = { node: number; t: number; speed: number };
+
+  const box = document.querySelector<HTMLElement>('.tree')!;
+  const canvas = box.querySelector('canvas')!;
+  const button = box.querySelector('button')!;
+  const ctx = canvas.getContext('2d')!;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const LEAN = 0.3;
+  const LEVELS = [1, 5, 20, 80];
+  const RADII = [0, 0.36, 0.72, 1.12];
+  const COS = Math.cos(LEAN), SIN = Math.sin(LEAN);
+  const HEIGHTS = [-0.92, -0.38, 0.2, 0.74];
+
+  const points: Point[] = [];
+  let offset = 0;
+  LEVELS.forEach((count, level) => {
+    const previous = offset - (LEVELS[level - 1] ?? 0);
+    for (let i = 0; i < count; i++) {
+      points.push({
+        level, heat: 0, x: 0, y: 0, z: 0, s: 1,
+        angle: ((i + 0.5) / count) * Math.PI * 2,
+        parent: level ? previous + Math.floor(i / (count / LEVELS[level - 1])) : -1,
+      });
+    }
+    offset += count;
+  });
+  const firstLeaf = points.length - LEVELS[3];
+  const pulses: Pulse[] = [];
+
+  const glow = (rgb: string) => {
+    const sprite = document.createElement('canvas');
+    sprite.width = sprite.height = 64;
+    const g = sprite.getContext('2d')!;
+    const fill = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    fill.addColorStop(0, `rgba(${rgb},.9)`);
+    fill.addColorStop(0.25, `rgba(${rgb},.35)`);
+    fill.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = fill;
+    g.fillRect(0, 0, 64, 64);
+    return sprite;
+  };
+  const green = glow('70,220,160');
+  const blue = glow('95,165,255');
+
+  let width = 0, height = 0, spin = 0.4, age = 0, last = 0, frame = 0, due = 0;
+  let tiltX = 0, tiltY = 0, aimX = 0, aimY = 0;
+  let visible = true, paused = reduced.matches;
+
+  const ease = (t: number) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+  const send = (count: number) => {
+    for (let i = 0; i < count && pulses.length < 160; i++) {
+      pulses.push({ node: firstLeaf + Math.floor(Math.random() * LEVELS[3]), t: -Math.random() * 0.5, speed: 0.7 + Math.random() * 0.5 });
+    }
+  };
+
+  function project() {
+    const scale = Math.min(width / 2.95, height / 2.35);
+    const pitch = 0.36 + tiltY * 0.22;
+    const turn = spin + tiltX * 0.5;
+    for (const p of points) {
+      const grown = ease((age - p.level * 0.28) / 1.1);
+      const home = p.level ? HEIGHTS[p.level - 1] : HEIGHTS[0];
+      const radius = RADII[p.level] * grown;
+      const y = home + (HEIGHTS[p.level] - home) * grown;
+      const x = Math.cos(p.angle + turn) * radius;
+      const z = Math.sin(p.angle + turn) * radius;
+      const depth = z * Math.cos(pitch) - y * Math.sin(pitch);
+      p.s = 3.4 / (3.4 + depth);
+      const px = x * p.s * scale;
+      const py = (y * Math.cos(pitch) + z * Math.sin(pitch)) * p.s * scale;
+      p.x = width * 0.55 + px * COS - py * SIN;
+      p.y = height / 2 + px * SIN + py * COS;
+      p.z = depth;
+    }
+  }
+
+  // Edges leave the child upwards and arrive at the parent from below.
+  const along = (from: Point, to: Point, t: number) => {
+    const mid = (from.y + to.y) / 2;
+    const u = 1 - t;
+    const a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+    return [a * from.x + b * from.x + c * to.x + d * to.x, a * from.y + b * mid + c * mid + d * to.y];
+  };
+  const stamp = (sprite: HTMLCanvasElement, x: number, y: number, size: number, alpha: number) => {
+    ctx.globalAlpha = Math.min(1, alpha);
+    ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size);
+  };
+
+  function draw() {
+    project();
+    ctx.clearRect(0, 0, width, height);
+    const near = (p: Point) => Math.min(1, Math.max(0.2, 0.62 - p.z * 0.42));
+
+    ctx.lineWidth = 1;
+    for (const p of points) {
+      if (p.parent < 0) continue;
+      const q = points[p.parent];
+      const mid = (p.y + q.y) / 2;
+      ctx.globalAlpha = near(p) * (p.level === 3 ? 0.42 : 0.75) * ease((age - p.level * 0.28) / 0.5);
+      ctx.strokeStyle = '#3f9a76';
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.bezierCurveTo(p.x, mid, q.x, mid, q.x, q.y);
+      ctx.stroke();
+    }
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (const pulse of pulses) {
+      if (pulse.t < 0) continue;
+      const from = points[pulse.node], to = points[from.parent];
+      for (let i = 0; i < 7; i++) {
+        const t = pulse.t - i * 0.045;
+        if (t < 0) break;
+        const [x, y] = along(from, to, t);
+        stamp(blue, x, y, (15 - i * 1.4) * from.s, near(from) * (1 - i / 7));
+      }
+    }
+    const order = [...points].sort((a, b) => b.z - a.z);
+    for (const p of order) {
+      const shown = ease((age - p.level * 0.28) / 0.6);
+      const size = [15, 8, 5, 3][p.level] * p.s * shown;
+      stamp(green, p.x, p.y, size * 5, near(p) * 0.55);
+      if (p.heat > 0.02) stamp(blue, p.x, p.y, size * (6 + p.heat * 4), p.heat);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    for (const p of order) {
+      const size = [15, 8, 5, 3][p.level] * p.s * ease((age - p.level * 0.28) / 0.6);
+      ctx.globalAlpha = near(p);
+      ctx.fillStyle = p.heat > 0.25 ? '#e3f0ff' : '#9af0c8';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, size / 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function step(dt: number) {
+    age += dt;
+    spin += dt * 0.14;
+    tiltX += (aimX - tiltX) * Math.min(1, dt * 4);
+    tiltY += (aimY - tiltY) * Math.min(1, dt * 4);
+    due -= dt;
+    if (age > 1.6 && due <= 0) {
+      send(2);
+      due = 0.16;
+    }
+    for (const p of points) p.heat *= Math.exp(-dt * 3.5);
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      const pulse = pulses[i];
+      pulse.t += dt * pulse.speed;
+      if (pulse.t < 1) continue;
+      pulse.node = points[pulse.node].parent;
+      pulse.t = 0;
+      points[pulse.node].heat = Math.min(1, points[pulse.node].heat + 0.55);
+      if (points[pulse.node].parent < 0) pulses.splice(i, 1);
+    }
+  }
+
+  function tick(now: number) {
+    step(Math.min(0.05, (now - last) / 1000));
+    last = now;
+    draw();
+    frame = requestAnimationFrame(tick);
+  }
+  function update() {
+    cancelAnimationFrame(frame);
+    button.textContent = paused ? 'Play animation' : 'Pause animation';
+    if (paused || !visible) return;
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+  // With no motion, show a finished frame with values already on their way.
+  function settle() {
+    if (age > 3) return;
+    for (let i = 0; i < 80; i++) step(0.05);
+  }
+
+  new ResizeObserver(() => {
+    const ratio = Math.min(2, devicePixelRatio || 1);
+    width = box.clientWidth;
+    height = box.clientHeight;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    draw();
+  }).observe(box);
+  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }).observe(box);
+
+  const hero = box.closest<HTMLElement>('.hero')!;
+  hero.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    aimX = (event.clientX / innerWidth) * 2 - 1;
+    aimY = (event.clientY / innerHeight) * 2 - 1;
+  });
+  hero.addEventListener('pointerleave', () => { aimX = aimY = 0; });
+  canvas.addEventListener('click', () => { if (!paused) send(50); });
+  button.addEventListener('click', () => { paused = !paused; update(); });
+  reduced.addEventListener('change', () => { paused = reduced.matches; if (paused) settle(); update(); draw(); });
+
+  button.hidden = false;
+  if (paused) settle();
+  update();
+</script>

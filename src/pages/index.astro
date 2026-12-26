@@ -1,0 +1,172 @@
+---
+import '@fontsource-variable/archivo/wdth.css';
+import '../styles/site.css';
+import Demo from '../components/Demo.astro';
+import HeroTree from '../components/HeroTree.astro';
+import Nav from '../components/Nav.astro';
+import Flow from '../components/Flow.astro';
+
+const links = {
+  github: 'https://github.com/SharjeelBaig0508',
+  linkedin: 'https://www.linkedin.com/in/sharjeel-baig-49a82020b',
+  email: 'mailto:baig.sharjeel22@gmail.com',
+  cv: '/Sharjeel-Baig-CV.pdf',
+};
+const jobs = [
+  ['Feb 2023 – Present', 'Senior Software Engineer', 'Data Nexum', 'MCP server, Snowflake ML pipelines, Streamlit apps and Power BI tooling. Promoted from Data Connecxion.'],
+  ['Mar 2022 – Feb 2023', 'Python Backend Developer', 'Data Connecxion', 'Flask REST APIs and WebSocket services for mobile and web, with MySQL, Cassandra, AWS and Stripe.'],
+  ['Aug 2021 – Mar 2022', 'Backend Software Developer', 'Ripple Intra Technology', 'Flask APIs on MongoDB, with Twilio, Firebase and SSLCommerz integrations.'],
+  ['Apr 2021 – Aug 2021', 'Junior Faculty Member', 'Aptech SFC', 'Taught Python, PHP, Laravel and WordPress.'],
+  ['Feb 2021 – Apr 2021', 'IoT Developer', 'Apptron Technologies', 'Raspberry Pi maintenance, software setup and hardware security.'],
+];
+const skills = [
+  ['Backend', 'Python, Flask, Django, Node.js, REST, WebSockets'],
+  ['Data', 'Snowflake, SQL, MySQL, MongoDB, Cassandra, Power BI, DAX'],
+  ['AI', 'MCP, Snowflake agents, ML pipelines, YOLOv11, OpenCV, pose estimation'],
+  ['Interfaces', 'JavaScript, HTML, CSS, Streamlit'],
+  ['Cloud', 'AWS, GCP, Firebase, Heroku'],
+];
+const site = 'https://sharjeel-baig-2gv.pages.dev/';
+const title = 'Sharjeel Baig, Senior Software Engineer';
+const description = 'Backend systems, data pipelines and AI tools, and the interfaces people use them through. Based in Lahore, Pakistan.';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="color-scheme" content="dark" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={site} />
+    <meta property="og:image" content={`${site}preview.png`} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Sharjeel Baig, Senior Software Engineer, beside a glowing data tree" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <Nav github={links.github} cv={links.cv} />
+
+    <main id="main">
+      <section class="hero wrap">
+        <div class="pitch">
+          <h1>Sharjeel Baig</h1>
+          <p class="role">Senior Software Engineer</p>
+          <p class="lead">Backends, data apps and AI tools, built with Python and Snowflake in Lahore, Pakistan.</p>
+          <p class="cta"><a class="button" href={links.email}>Email me</a><a href="#work">See my work</a><a href={links.linkedin}>LinkedIn</a></p>
+        </div>
+        <HeroTree />
+      </section>
+
+      <section class="wrap" aria-labelledby="demo-title">
+        <div class="intro">
+          <h2 id="demo-title">Try the idea behind my Hierarchy Builder</h2>
+          <p>Move a line item or change a number. A small API checks the hierarchy and rolls the totals up. I rebuilt this for the site with made-up figures; it isn’t the production tool.</p>
+        </div>
+        <Demo />
+        <details class="docs">
+          <summary>How to call the API</summary>
+          <p><code>POST /api/rollup</code> takes up to 100 rows. Each has a unique <code>label</code>, a <code>parent</code> label or <code>null</code>, and a numeric <code>value</code>.</p>
+          <pre tabindex="0">{`{ "rows": [
+  { "label": "Revenue", "parent": null, "value": 0 },
+  { "label": "Services", "parent": "Revenue", "value": 31500 }
+] }`}</pre>
+          <p>It returns <code>200</code> with a <code>total</code> and nested <code>tree</code>. Loops, duplicate labels and missing parents return <code>422</code> with an error code and the rows at fault.</p>
+        </details>
+      </section>
+
+      <section id="work" class="wrap">
+        <h2>Selected work</h2>
+        <p class="note">The pictures are illustrations, not screenshots of client systems.</p>
+
+        <article>
+          <img src="/visuals/hierarchy.svg" alt="Claude building a financial hierarchy through an MCP server" width="640" height="300" loading="lazy" />
+          <div>
+            <h3>Hierarchy Builder and its MCP server</h3>
+            <p class="meta">Data Nexum. Python, JavaScript, MCP, Power BI</p>
+            <p>Report users needed to group and total values in their own way. I built a web tool where they define those hierarchies and see them directly in Power BI reports.</p>
+            <p>I then exposed its services through an MCP server. A local Claude instance used it to build hierarchies from Kaggle financial data, label the rows and wire up the connections by itself.</p>
+          </div>
+          <Flow label="How the Hierarchy Builder fits together" steps={[['Claude', 'local instance'], ['MCP server', 'exposes the tools'], ['Hierarchy Builder', 'groups and totals'], ['Power BI', 'shows the report']]} />
+        </article>
+
+        <article>
+          <img src="/visuals/snowflake-apps.svg" alt="A data app with editable records, KPIs and an agent chat" width="640" height="300" loading="lazy" />
+          <div>
+            <h3>Full-stack data apps on Snowflake</h3>
+            <p class="meta">Data Nexum. Streamlit, Python, Snowflake agents</p>
+            <p>I’ve built several data apps end to end, with Streamlit on the front and Python behind it. Most let people browse, edit and delete Snowflake records, and one adds KPIs and charts.</p>
+            <p>I’ve also integrated Snowflake agents into Streamlit, so people can use them from inside the app. Another app recommends drilling equipment and how to configure it.</p>
+          </div>
+          <Flow label="How the Snowflake apps fit together" steps={[['Streamlit', 'screens and charts'], ['Python', 'app logic'], ['Snowflake', 'tables and agents']]} />
+        </article>
+
+        <article>
+          <img src="/visuals/ml-pipelines.svg" alt="Feature importance bars and a regression line" width="640" height="300" loading="lazy" />
+          <div>
+            <h3>ML pipelines inside Snowflake</h3>
+            <p class="meta">Data Nexum. Snowflake, stored procedures, Power BI</p>
+            <p>I developed a stored procedure system that runs machine learning pipelines end to end and returns structured results that Power BI can read.</p>
+            <p>Reports get feature importance, a mutual information graph, a regression line and AI-scored percentage metrics.</p>
+          </div>
+          <Flow label="How the Snowflake pipeline fits together" steps={[['Snowflake tables', 'source data'], ['Stored procedures', 'run the pipeline'], ['Result sets', 'scores and importance'], ['Power BI', 'shows the report']]} />
+        </article>
+
+        <article>
+          <img src="/visuals/safety.svg" alt="A camera view flagging a person in a restricted zone" width="640" height="300" loading="lazy" />
+          <div>
+            <h3>Safety monitoring for industrial sites</h3>
+            <p class="meta">Master’s thesis, FAST NUCES. YOLOv11, ResNet, LSTM</p>
+            <p>My thesis detects unsafe events in video, such as zone violations, unauthorized equipment access and panel safety. It covers 691 videos in 8 safety categories.</p>
+            <p>An earlier phase fed 20-frame pose sequences into an LSTM-ANN model on the UCF-Crime dataset. These are the results for the fine-tuned YOLOv11 model:</p>
+            <table class="scores">
+              <tbody>
+                <tr><th scope="row">Accuracy</th><td>98.1%</td></tr>
+                <tr><th scope="row">Precision</th><td>97.2%</td></tr>
+                <tr><th scope="row">Recall</th><td>99.2%</td></tr>
+                <tr><th scope="row">mAP@0.5</th><td>99.4%</td></tr>
+                <tr><th scope="row">mAP@0.95</th><td>87.94%</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section id="experience" class="wrap">
+        <h2>Experience</h2>
+        <ol class="jobs">
+          {jobs.map(([dates, role, company, text]) => (
+            <li><span class="dates">{dates}</span><div><h3>{role}, {company}</h3><p>{text}</p></div></li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="skills" class="wrap split">
+        <div>
+          <h2>Skills</h2>
+          <dl>{skills.map(([name, list]) => <div><dt>{name}</dt><dd>{list}</dd></div>)}</dl>
+        </div>
+        <div>
+          <h2>Education</h2>
+          <h3>MS Data Science</h3>
+          <p>FAST National University, Lahore. CGPA 3.6/4.0, 2026.</p>
+          <h3>BS Computer Engineering</h3>
+          <p>Sir Syed University, Karachi. CGPA 3.68/4.0, 2021. Double Gold Medalist.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer id="contact">
+      <div class="wrap">
+        <h2>Have a backend, data or AI project in mind?</h2>
+        <p class="cta"><a class="button" href={links.email}>Email me</a><a href={links.linkedin}>LinkedIn</a><a href={links.github}>GitHub</a><a href={links.cv}>Download CV</a></p>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "sharjeel-portfolio",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.0",
+    "astro": "^7.5.3"
+  }
+}
